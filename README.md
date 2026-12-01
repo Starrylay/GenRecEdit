@@ -29,6 +29,24 @@
 
 ---
 
+## Reproduce Table 1
+
+Use the original TIGER checkpoints and item-to-SID mappings for all three datasets.
+The `replay` command loads the released edit weights. The `rebuild` command solves
+the edits again from the original checkpoint and the released edit requests.
+
+```bash
+python -m pip install -r reproduction/requirements.txt
+python Scripts/reproduce_table1.py replay Video_Games
+python Scripts/reproduce_table1.py rebuild Video_Games
+```
+
+The [Table 1 reproduction guide](docs/table1_reproduction.md) lists the configurations
+for Video Games, Software, and Phone, including the ordered decoder layers and the
+expected Cold and Overall metrics.
+
+---
+
 ## 🗂️ Repository Layout
 
 ```text
@@ -70,9 +88,9 @@ CUDA_VISIBLE_DEVICES=1 bash Scripts/rec_train.sh Video_Games
 
 ---
 
-## 🚀 Reproducible Workflow
+## 🚀 Train and edit a custom model
 
-Run the following stages in order.
+Use the following stages to train a new model and choose your own editing configuration.
 
 ### 🐯 Step 1: Train the Base Recommender
 

@@ -1,0 +1,146 @@
+{
+  "Video_Games": {
+    "pos2layer": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "lambda": 3000,
+    "simulated_histories_per_item": 5,
+    "max_rows": 0.5,
+    "delta_source": "original",
+    "delta_sha256": "16238fc476c33976caca9590f40f0e35780fd906dfaff37dfe0ba347dd3ae3b1",
+    "sid_sha256": "7e11814e8e6cedd8f3d346e82e970fe8b750b707ee68eb5bba73eafef146622a",
+    "checkpoint_sha256": "9a88c4e9c42e6086213eaead60495e2ea10747c57fec85cd96b873bd13fe0bda",
+    "request_path": "data/Edit/Video_Games/edit_requests_cold_test_augmented_5.json",
+    "editing_files": {
+      "requests_sha256": "1e9c8e741f6c8e071ddb0cde930b77d1775321d5c2800ee911afaa632d7b7e78",
+      "covariance_sha256": "f44d2a4501552e671330f162d559c52b26825cf69af132b9e18865ef6e70d5f8"
+    },
+    "benchmark_sha256": {
+      "train": "d776d08fea88e4668f0afd1d1f0f19903be230f686124c320a9d5b1736114b09",
+      "test": "ec974372367561a093e5c3b463141d2741b635e95bfe74c2ab7a5588059fc2e6"
+    },
+    "paper": {
+      "cold": {
+        "n": 13611,
+        "metrics": {
+          "ndcg@10": 0.0123,
+          "ndcg@20": 0.0141,
+          "ndcg@50": 0.0176,
+          "recall@10": 0.0209,
+          "recall@20": 0.0283,
+          "recall@50": 0.0457
+        }
+      },
+      "overall": {
+        "n": 20737,
+        "metrics": {
+          "ndcg@10": 0.0118,
+          "ndcg@20": 0.014,
+          "ndcg@50": 0.0182,
+          "recall@10": 0.021,
+          "recall@20": 0.0299,
+          "recall@50": 0.051
+        }
+      }
+    }
+  },
+  "Software": {
+    "pos2layer": [
+      3,
+      2,
+      1,
+      0
+    ],
+    "lambda": 3000,
+    "simulated_histories_per_item": 15,
+    "max_rows": 0.5,
+    "delta_source": "original",
+    "delta_sha256": "6a634f21199fb124c776fdb04b7c82eef643fd1fe50f8baa450cf14873b757da",
+    "sid_sha256": "6261e347df36c95276d04cc1c31a0ae0d2c146627b4eedcd15834f64a131c685",
+    "checkpoint_sha256": "3b88876461018fad7ba5617ed51329c46476ef45303470dd004cdfe1bec0144c",
+    "request_path": "reproduction/Software/edit_requests_cold_test_augmented_15.json",
+    "editing_files": {
+      "requests_sha256": "34b2ed3ad0c0dda20781952d863af7c1d850ec8265a14894d3075dbea2a33ad0",
+      "covariance_sha256": "a43a281827966550f7338bc5345a7fca34b696a7be9897a53aa1d521d4b7635a"
+    },
+    "benchmark_sha256": {
+      "train": "8bdf7ce4debd7decbd4ca5da72b0c3936d331fd556184612238fd7cf1f0a75e2",
+      "test": "3a4f621470809f43f821764354260b033a07f761f62d9a6f47f3103b067e6ca9"
+    },
+    "paper": {
+      "cold": {
+        "n": 2226,
+        "metrics": {
+          "ndcg@10": 0.0228,
+          "ndcg@20": 0.0249,
+          "ndcg@50": 0.0286,
+          "recall@10": 0.0359,
+          "recall@20": 0.0445,
+          "recall@50": 0.0629
+        }
+      },
+      "overall": {
+        "n": 9386,
+        "metrics": {
+          "ndcg@10": 0.037,
+          "ndcg@20": 0.0475,
+          "ndcg@50": 0.0601,
+          "recall@10": 0.0706,
+          "recall@20": 0.1122,
+          "recall@50": 0.1754
+        }
+      }
+    }
+  },
+  "Cell_Phones_and_Accessories": {
+    "pos2layer": [
+      3,
+      2,
+      1,
+      0
+    ],
+    "lambda": 1000,
+    "simulated_histories_per_item": 10,
+    "max_rows": 0.1,
+    "delta_source": "recomputed",
+    "delta_sha256": "7f5ded63ce5032c0e03e3a0aa4d25f1c481cb0333a3dc2cc1667325e69c784e6",
+    "sid_sha256": "aea04b08ba99d02dba7e2dd8b9056f0845696cd97034ba4e6c07cfa7a527ff2f",
+    "checkpoint_sha256": "824742674c77f7b534bb9ea46a248f0e2a9d49fa250d173ccbd63af1dc88c452",
+    "request_path": "data/Edit/Cell_Phones_and_Accessories/edit_requests_cold_test_augmented_10.json",
+    "editing_files": {
+      "requests_sha256": "bf94b6883177aa9cb90656402aff04be39bae5b10860e5a62aa4102a9500f552",
+      "covariance_sha256": "e4c67fc96292a99d4fd0de9dcdfafa5f8843d0ecf156b27d65bffec240566460"
+    },
+    "benchmark_sha256": {
+      "train": "29a6530d4b5de7111b2a8afd87a28418596bea1901c67307bfcc52cb355d5394",
+      "test": "ed8147dbee14ff394f73a2632fb304eaaaf1427663a19ac27bf1a7d56897d2ac"
+    },
+    "paper": {
+      "cold": {
+        "n": 22522,
+        "metrics": {
+          "ndcg@10": 0.0052,
+          "ndcg@20": 0.0063,
+          "ndcg@50": 0.0079,
+          "recall@10": 0.0083,
+          "recall@20": 0.0126,
+          "recall@50": 0.0207
+        }
+      },
+      "overall": {
+        "n": 29740,
+        "metrics": {
+          "ndcg@10": 0.0064,
+          "ndcg@20": 0.0078,
+          "ndcg@50": 0.0098,
+          "recall@10": 0.0108,
+          "recall@20": 0.0165,
+          "recall@50": 0.0265
+        }
+      }
+    }
+  }
+}
