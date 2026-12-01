@@ -3,3 +3,7 @@ data/**/*.json filter=lfs diff=lfs merge=lfs -text
 data/**/*.arrow filter=lfs diff=lfs merge=lfs -text
 data/**/*.sent_emb filter=lfs diff=lfs merge=lfs -text
 data/**/*.sem_ids filter=lfs diff=lfs merge=lfs -text
+
+# Small Table 1 assets are stored directly in Git at the paths used by TIGER.
+data/Edit/Software/edit_requests_cold_test_augmented_15.json !filter !diff !merge -text
+data/cache/AmazonReviews2023/*/processed/sentence-t5-base_256,256,256,256.sem_ids !filter !diff !merge -text

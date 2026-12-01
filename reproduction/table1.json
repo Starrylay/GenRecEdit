@@ -45,7 +45,10 @@
           "recall@50": 0.051
         }
       }
-    }
+    },
+    "delta_path": "reproduction/Video_Games/deltaW_table1_layers-0-1-2-3_lambda-3000_k-5.pt",
+    "sid_path": "data/cache/AmazonReviews2023/Video_Games/processed/sentence-t5-base_256,256,256,256.sem_ids",
+    "request_source": "release-lfs"
   },
   "Software": {
     "pos2layer": [
@@ -61,7 +64,7 @@
     "delta_sha256": "6a634f21199fb124c776fdb04b7c82eef643fd1fe50f8baa450cf14873b757da",
     "sid_sha256": "6261e347df36c95276d04cc1c31a0ae0d2c146627b4eedcd15834f64a131c685",
     "checkpoint_sha256": "3b88876461018fad7ba5617ed51329c46476ef45303470dd004cdfe1bec0144c",
-    "request_path": "reproduction/Software/edit_requests_cold_test_augmented_15.json",
+    "request_path": "data/Edit/Software/edit_requests_cold_test_augmented_15.json",
     "editing_files": {
       "requests_sha256": "34b2ed3ad0c0dda20781952d863af7c1d850ec8265a14894d3075dbea2a33ad0",
       "covariance_sha256": "a43a281827966550f7338bc5345a7fca34b696a7be9897a53aa1d521d4b7635a"
@@ -93,7 +96,10 @@
           "recall@50": 0.1754
         }
       }
-    }
+    },
+    "delta_path": "reproduction/Software/deltaW_table1_layers-3-2-1-0_lambda-3000_k-15.pt",
+    "sid_path": "data/cache/AmazonReviews2023/Software/processed/sentence-t5-base_256,256,256,256.sem_ids",
+    "request_source": "bundled"
   },
   "Cell_Phones_and_Accessories": {
     "pos2layer": [
@@ -141,6 +147,9 @@
           "recall@50": 0.0265
         }
       }
-    }
+    },
+    "delta_path": "reproduction/Cell_Phones_and_Accessories/deltaW_table1_layers-3-2-1-0_lambda-1000_k-10.pt",
+    "sid_path": "data/cache/AmazonReviews2023/Cell_Phones_and_Accessories/processed/sentence-t5-base_256,256,256,256.sem_ids",
+    "request_source": "release-lfs"
   }
 }

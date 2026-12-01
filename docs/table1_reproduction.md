@@ -27,12 +27,18 @@ for category in Video_Games Software Cell_Phones_and_Accessories; do
 done
 ```
 
-The script combines each `reproduction/<category>/deltaW_table1.pt` with that
-category's `genrec_default_ori.pth` and applies the updates at the specified SID
-generation positions. These `.pt` files store the position-wise weight updates.
-The Video Games and Software updates are the original experiment files. The Phone
-update was recomputed from the original base checkpoint and published edit requests
-and reproduces the main table.
+The script loads the Table 1 ΔW from `reproduction/<category>/` and the original
+TIGER checkpoint from `data/ckpt/TIGER_<category>/genrec_default_ori.pth`. Each
+`.pt` filename records the decoder layer order, λ, and number of simulated
+histories per cold item. The Video Games and Software updates are the original
+experiment files. The Phone update was recomputed from the original base
+checkpoint and published edit requests and reproduces the main table.
+
+| Dataset | Table 1 ΔW filename |
+|---|---|
+| Video Games | [`deltaW_table1_layers-0-1-2-3_lambda-3000_k-5.pt`](../reproduction/Video_Games/deltaW_table1_layers-0-1-2-3_lambda-3000_k-5.pt) |
+| Software | [`deltaW_table1_layers-3-2-1-0_lambda-3000_k-15.pt`](../reproduction/Software/deltaW_table1_layers-3-2-1-0_lambda-3000_k-15.pt) |
+| Phone | [`deltaW_table1_layers-3-2-1-0_lambda-1000_k-10.pt`](../reproduction/Cell_Phones_and_Accessories/deltaW_table1_layers-3-2-1-0_lambda-1000_k-10.pt) |
 
 ## 2. Recompute the edits from the original checkpoint
 
@@ -55,8 +61,13 @@ lower `--eval-batch-size` if evaluation runs out of memory.
 | Software | `[3,2,1,0]` | 3000 | 15 | 2,226 | 9,386 |
 | Phone | `[3,2,1,0]` | 1000 | 10 | 22,522 | 29,740 |
 
-The Software K=15 request file contains 13,665 requests for 911 cold items.
-The pinned paths, SHA-256 checksums, and expected metrics are listed in the
+The original SID mappings are checked into TIGER's expected location,
+`data/cache/AmazonReviews2023/<category>/processed/sentence-t5-base_256,256,256,256.sem_ids`.
+The edit inputs are grouped by category under `data/Edit/<category>/`. The
+[Software K=15 request file](../data/Edit/Software/edit_requests_cold_test_augmented_15.json)
+contains 13,665 requests for 911 cold items.
+
+The paths, SHA-256 checksums, and expected metrics are listed in the
 [reproduction manifest](../reproduction/table1.json). Outputs are written under
 `outputs/table1/<category>/<mode>/`. The command exits with status 1 if any
 metric differs from the paper at the reported precision.

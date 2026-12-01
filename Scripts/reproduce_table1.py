@@ -84,7 +84,7 @@ def prepare_splits(category, spec, benchmark_dir):
         )
         for split, sha in spec["benchmark_sha256"].items()
     }
-    sid_path = checked(ASSETS / category / "item_to_sid.json", spec["sid_sha256"])
+    sid_path = checked(ROOT / spec["sid_path"], spec["sid_sha256"])
     sid = {
         item: tuple(code + offset for code, offset in zip(codes, SID_OFFSETS, strict=True))
         for item, codes in json.loads(sid_path.read_text()).items()
@@ -159,7 +159,7 @@ def rebuild(category, spec, checkpoint, cache, output, cold_targets):
     paths = spec["editing_files"]
     covariance = released_file(f"data/Edit/{category}/edit_requests_COV.json", cache, paths["covariance_sha256"])
     requests_file = spec["request_path"]
-    if requests_file.startswith("reproduction/"):
+    if spec["request_source"] == "bundled":
         requests = checked(ROOT / requests_file, paths["requests_sha256"])
     else:
         requests = released_file(requests_file, cache, paths["requests_sha256"])
@@ -255,7 +255,7 @@ def main():
     if args.mode == "rebuild":
         delta = rebuild(args.category, spec, checkpoint, cache, output, cold_targets)
     else:
-        delta = checked(ASSETS / args.category / "deltaW_table1.pt", spec["delta_sha256"])
+        delta = checked(ROOT / spec["delta_path"], spec["delta_sha256"])
     model = load_model(spec, checkpoint, delta).model
     report = {"category": args.category, "mode": args.mode, "delta_sha256": digest(delta), "splits": {}}
     for split, rows in splits.items():
