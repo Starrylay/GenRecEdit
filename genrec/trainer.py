@@ -47,10 +47,9 @@ class Trainer:
         self.logger = getLogger()
 
         self.saved_model_ckpt = os.path.join(
-            self.config['ckpt_dir'],self.config["model"]+"_"+self.config['category'],
+            self.config['ckpt_dir'], self.config["model"] + "_" + self.config['category'],
             get_file_name(self.config, suffix='.pth')
         )
-        # import ipdb; ipdb.set_trace()
         os.makedirs(os.path.dirname(self.saved_model_ckpt), exist_ok=True)
 
     def fit(self, train_dataloader, val_dataloader):
@@ -91,7 +90,6 @@ class Trainer:
         n_epochs = np.ceil(total_n_steps / (len(train_dataloader) * self.accelerator.num_processes)).astype(int)
         best_epoch = 0
         best_val_score = float('-inf')
-        # import ipdb; ipdb.set_trace()
         for epoch in range(n_epochs):
             # Training
             self.model.train()
@@ -103,7 +101,6 @@ class Trainer:
             )
             for batch in train_progress_bar:
                 optimizer.zero_grad()
-                # import ipdb; ipdb.set_trace()
                 outputs = self.model(batch)
                 loss = outputs.loss
                 self.accelerator.backward(loss)
@@ -173,16 +170,10 @@ class Trainer:
                     for i, label in enumerate(all_labels):
                         cur_label = label.detach().cpu().tolist()
                         cur_label = cur_label[:3]
-                        # if self.evaluator.eos_token in cur_label:
-                        #     eos_pos = cur_label.index(self.evaluator.eos_token)
-                        #     cur_label = cur_label[:eos_pos]
-                        # import ipdb; ipdb.set_trace()
                         batch_labels.append(tuple(cur_label))
                     labels_all_set.update(batch_labels)
-            labels_all_list = [list(x) for x in labels_all_set]  
-            # import ipdb; ipdb.set_trace()
-            print("done")
-            
+            labels_all_list = [list(x) for x in labels_all_set]
+
         val_progress_bar = tqdm(
             dataloader,
             total=len(dataloader),
@@ -192,14 +183,12 @@ class Trainer:
         for batch in val_progress_bar:
             with torch.no_grad():
                 batch = {k: v.to(self.accelerator.device) for k, v in batch.items()}
-                if self.config['use_ddp']: # ddp, gather data from all devices for evaluation
+                if self.config['use_ddp']:
                     preds = self.model.module.generate(batch, n_return_sequences=self.evaluator.maxk)
                     all_preds, all_labels = self.accelerator.gather_for_metrics((preds, batch['labels']))
-                    results = self.evaluator.calculate_metrics(all_preds, all_labels,labels_all_list)
+                    results = self.evaluator.calculate_metrics(all_preds, all_labels, labels_all_list)
                 else:
-                    # import ipdb; ipdb.set_trace()
                     preds = self.model.generate(batch, n_return_sequences=self.evaluator.maxk)
-                    # import ipdb; ipdb.set_trace()
                     results = self.evaluator.calculate_metrics(preds, batch['labels'], labels_all_list)
                 
                 for key, value in results.items():

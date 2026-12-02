@@ -197,24 +197,11 @@ class AmazonReviews2023(AbstractDataset):
             cache_dir=self.cache_dir,
             trust_remote_code=True,
         )
-        # import ipdb; ipdb.set_trace()
 
         meta_dataset = meta_dataset.filter(
             lambda t: t['parent_asin'] in self.id_mapping['item2id']
         )
 
-
-        # Dataset({
-        #     features: ['main_category', 'title', 'average_rating', 'rating_number', 'features', 'description', 'price', 'images', 'videos', 'store', 'categories', 'details', 'parent_asin', 'bought_together', 'subtitle', 'author'],
-        #     num_rows: 25612
-        # })
-        # ipdb> meta_dataset[0]
-    
-        # ipdb> meta_dataset
-        # Dataset({
-        #     features: ['main_category', 'title', 'average_rating', 'rating_number', 'features', 'description', 'price', 'images', 'videos', 'store', 'categories', 'details', 'parent_asin', 'bought_together', 'subtitle', 'author'],
-        #     num_rows: 1587421
-        # })
         self.log(
             f'[DATASET] {len(meta_dataset)} of '
             f'{len(self.id_mapping["item2id"]) - 1} items have meta data.'
@@ -266,9 +253,8 @@ class AmazonReviews2023(AbstractDataset):
             dict: A dictionary containing the filtered datasets for 'train', 'valid', and 'test' splits.
         """
         for split in ['train', 'valid', 'test']:
-            # import ipdb; ipdb.set_trace()
             datasets[split] = datasets[split].filter(
-                lambda t:  len(t['history']) > 0
+                lambda t: len(t['history']) > 0
             )
         return datasets
 
@@ -307,7 +293,6 @@ class AmazonReviews2023(AbstractDataset):
                 split_data[split]['item_seq'].append(items_in_history)
             self.log(f'[DATASET] {split} size {len(split_data[split]["user"])}')
 
-        # import ipdb; ipdb.set_trace()
         return {
             'val' if k == 'valid' else k: Dataset.from_dict(v)
             for k, v in split_data.items()
@@ -326,48 +311,13 @@ class AmazonReviews2023(AbstractDataset):
         6. Merges the augmented dataset to fit the whole codebase.
         """
 
-        processed_data_path = os.path.join(self.cache_dir, 'processed')
-        # if os.path.exists(processed_data_path):
-        #     datasets = None
-        # else:
-        # raw_data_dir = os.path.join(
-        #     self.cache_dir,
-        #     f"raw/{self.config['kcore']}/{self.config['split']}_w_his"
-        # )
-        # if os.path.isdir(raw_data_dir):
-        #     self.logger.info(f'[DATASET] Loading raw data from {raw_data_dir}')
-        #     datasets = load_dataset(
-        #         'csv',
-        #         data_files={
-        #             split: os.path.join(raw_data_dir, f'{self.category}.{split}.csv')
-        #             for split in ['train', 'valid', 'test']
-        #         }
-        #     )
-        # else:
-            # Download processed reviews
-        with self.accelerator.main_process_first(): # only download once when ddp
+        with self.accelerator.main_process_first():
             datasets = load_dataset(
                 "McAuley-Lab/Amazon-Reviews-2023",
                 f"{self.config['kcore']}_{self.config['split']}_w_his_{self.category}",
                 cache_dir=self.cache_dir,
                 trust_remote_code=True,
             )
-        # import 
-        # for split in ['train', 'valid', 'test']:
-        #     filtered_dataset = datasets[split].filter(lambda t: len(t['history']) > 0)
-        #     truncated_dataset = filtered_dataset.map(
-        #         lambda t: {
-        #             'history': ' '.join(t['history'].split(' ')[-self.max_item_seq_len:])
-        #         },
-        #     )
-        #     datasets[split] = truncated_dataset
-            # import ipdb; ipdb.set_trace()
-            # os.makedirs(raw_data_dir, exist_ok=True)
-            # for split in ['train', 'valid', 'test']:
-            #     out_path = os.path.join(raw_data_dir, f"{self.category}.{split}.csv")
-            #     datasets[split].to_csv(out_path, index=False)
-        # import ipdb; ipdb.set_trace() 
-        # 
 
         datasets = self._filter_non_history(datasets)
         processed_data_path = os.path.join(self.cache_dir, 'processed')
@@ -389,6 +339,5 @@ class AmazonReviews2023(AbstractDataset):
             datasets=datasets,
             output_path=processed_data_path
         )
-        # import ipdb; ipdb.set_trace()
         if self.config['split'] == 'timestamp':
             self.split_data = self._timestamp_split(datasets)

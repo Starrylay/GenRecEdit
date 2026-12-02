@@ -61,21 +61,15 @@ def get_command_line_args_str():
 def get_file_name(config: dict, suffix: str = ''):
     config_str = "".join([str(value) for key, value in config.items() if key != 'accelerator'])
     md5 = hashlib.md5(config_str.encode(encoding="utf-8")).hexdigest()[:6]
-    command_line_args = get_command_line_args_str()
-    #用'/'分割 split
 
-    # logfilename = "{}-{}-{}-{}{}".format(
-    #     config["run_id"], command_line_args, config['run_local_time'], md5, suffix
-    # )
     if config.get("deltaW_path", None) is not None:
         deltaW_path = config["deltaW_path"]
-        parent_dir = os.path.basename(os.path.dirname(deltaW_path))          # "TIGER_${category}"
-        stem = os.path.splitext(os.path.basename(deltaW_path))[0]  
-        deltaW_stem= parent_dir + "_"+stem
+        parent_dir = os.path.basename(os.path.dirname(deltaW_path))
+        stem = os.path.splitext(os.path.basename(deltaW_path))[0]
+        deltaW_stem = parent_dir + "_" + stem
         logfilename = "Edit-{}-{}{}".format(
             deltaW_stem, config['run_local_time'], suffix
         )
-        # import ipdb; ipdb.set_trace()
     else:
         logfilename = "{}-{}-{}{}".format(
             config["run_id"], config['run_local_time'], md5, suffix
@@ -139,19 +133,9 @@ def get_tokenizer(model_name: str):
     Raises:
         ValueError: If the tokenizer is not found.
     """
-    # try:
-    #     tokenizer_class = getattr(
-    #         importlib.import_module(f'genrec.models.{model_name}.tokenizer'),
-    #         f'{model_name}Tokenizer'
-    #     )
-    # except:
-    #     raise ValueError(f'Tokenizer for model "{model_name}" not found.')
-    # return tokenizer_class
     try:
-        # import ipdb; ipdb.set_trace()
         module = importlib.import_module(f'genrec.models.{model_name}.tokenizer')
         tokenizer_class = getattr(module, f'{model_name}Tokenizer')
-
     except Exception as e:
         raise ValueError(f'Tokenizer for model "{model_name}" not found. Real error: {e!r}') from e
     return tokenizer_class

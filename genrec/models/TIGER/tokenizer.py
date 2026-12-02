@@ -46,14 +46,12 @@ class TIGERTokenizer(AbstractTokenizer):
         super(TIGERTokenizer, self).__init__(config, dataset)
 
         self.user2id = dataset.user2id
-        self.id2item = dataset.id_mapping['id2item'] # id 0 不是item; id 1开始对应item
-        # import ipdb; ipdb.set_trace()
+        self.id2item = dataset.id_mapping['id2item']
         self.item2tokens = self._init_tokenizer(dataset)
-        
+
         self.base_user_token = sum(self.codebook_sizes) + 1
         self.n_user_tokens = self.config['n_user_tokens']
         self.eos_token = self.base_user_token + self.n_user_tokens
-        # import ipdb; ipdb.set_trace()
     def _encode_sent_emb(self, dataset: AbstractDataset, output_path: str):
         """
         Encodes the sentence embeddings for the given dataset and saves them to the specified output path.
@@ -287,7 +285,6 @@ class TIGERTokenizer(AbstractTokenizer):
             dict: A dictionary mapping items to their corresponding tokens.
         """
         sem_id_offsets = [0]
-        # import ipdb; ipdb.set_trace()
         for digit in range(1, self.n_digit):
             sem_id_offsets.append(sem_id_offsets[-1] + self.codebook_sizes[digit - 1])
         for item in item2sem_ids:
@@ -313,7 +310,6 @@ class TIGERTokenizer(AbstractTokenizer):
             dataset.cache_dir, 'processed',
             f'{os.path.basename(self.config["sent_emb_model"])}_{list_to_str(self.codebook_sizes, remove_blank=True)}.sem_ids'
         )
-        # import ipdb; ipdb.set_trace()
         if not os.path.exists(sem_ids_path):
             # Load or encode sentence embeddings
             sent_emb_path = os.path.join(
@@ -351,10 +347,7 @@ class TIGERTokenizer(AbstractTokenizer):
 
         self.log(f'[TOKENIZER] Loading semantic IDs from {sem_ids_path}...')
         item2sem_ids = json.load(open(sem_ids_path, 'r'))
-        # import ipdb; ipdb.set_trace()
-        # print(sem_ids_path, item2sem_ids["B00JVUXQW4"],)
         item2tokens = self._sem_ids_to_tokens(item2sem_ids)
-        # import ipdb; ipdb.set_trace()
         return item2tokens
 
     @property
@@ -407,13 +400,6 @@ class TIGERTokenizer(AbstractTokenizer):
         Returns:
             list: The tokens corresponding to the item.
         """
-        # import ipdb; ipdb.set_trace() 
-        # #ipdb> item
-        # '1881509818'
-        # ipdb> self.item2tokens[item]
-        # (248, 264, 539, 770)
-        # if 'B001HKPUKC' == item:
-        #     import ipdb; ipdb.set_trace()
         return self.item2tokens[item]
 
     def _tokenize_once(self, example: dict) -> tuple:
@@ -429,9 +415,7 @@ class TIGERTokenizer(AbstractTokenizer):
         max_item_seq_len = self.config['max_item_seq_len']
 
         # input_ids
-        # import ipdb; ipdb.set_trace()
         user_token = self._token_single_user(example['user'])
-        # import ipdb; ipdb.set_trace()
         input_ids = [user_token]
         for item in example['item_seq'][:-1][-max_item_seq_len:]:
             input_ids.extend(self._token_single_item(item))
@@ -479,7 +463,6 @@ class TIGERTokenizer(AbstractTokenizer):
                     'user': example['user'][0],
                     'item_seq': example['item_seq'][0][:i+2]
                 }
-                # import ipdb; ipdb.set_trace()
                 input_ids, attention_mask, labels = self._tokenize_once(cur_example)
                 all_input_ids.append(input_ids)
                 all_attention_mask.append(attention_mask)

@@ -8,7 +8,6 @@ from genrec.dataset import AbstractDataset
 from genrec.tokenizer import AbstractTokenizer
 from util import nethook
 from util.classfiers import Logistic
-import warnings
 
 
 def _normalize_pos2layer(pos2layer):
@@ -60,26 +59,12 @@ class TIGER(AbstractModel):
             n_positions=tokenizer.max_token_seq_len,
         )
         self.deltaW_path = config.get('deltaW_path', None)
-        #检测下
-        try:
-            _ = torch.load(self.deltaW_path, map_location="cpu")
-        except Exception:
-            self.deltaW_path = None  # 可选：避免后面引用未定义
-
-        if self.deltaW_path is None:
-            # raise NotImplementedError("Loading deltaW from a specified path is not implemented in this code snippet.")
-            warnings.warn(
-                "Loading deltaW from a specified path is not implemented in this code snippet.",
-                category=UserWarning,
-                stacklevel=2,
-            )
-        self.cls_model_path = config.get('cls_model_path', None) #
-        if self.cls_model_path is None or ".pt" not in self.cls_model_path:
-            warnings.warn(
-                "Loading classifier model from a specified path is not implemented in this code snippet.",
-                category=UserWarning,
-                stacklevel=2,
-            )
+        if self.deltaW_path is not None:
+            try:
+                _ = torch.load(self.deltaW_path, map_location="cpu")
+            except Exception:
+                self.deltaW_path = None
+        self.cls_model_path = config.get('cls_model_path', None)
 
         self.t5 = T5ForConditionalGeneration(config=t5config)
         self.pos2layer = _normalize_pos2layer(config.get("pos2layer", [0, 1, 2, 3]))
@@ -137,7 +122,6 @@ class TIGER(AbstractModel):
             n_digit = self.tokenizer.n_digit
         else:
             n_digit = max_length
-        # import ipdb; ipdb.set_trace()
         if self.deltaW_path is None:
             outputs = self.beam_search_ori(
                 input_ids=batch['input_ids'],
@@ -156,7 +140,6 @@ class TIGER(AbstractModel):
                 num_return_sequences=n_return_sequences,
                 return_score=False
             )
-        # import ipdb; ipdb.set_trace()
         outputs = outputs[:, 1:1+n_digit].reshape(-1, n_return_sequences, n_digit)
         return outputs
    
@@ -177,7 +160,6 @@ class TIGER(AbstractModel):
             self.prepare_beam_search_inputs(
                 input_ids, attention_mask, batch_size, num_beams
             )
-        # import ipdb; ipdb.set_trace()
         # Store encoder_outputs to prevent running full forward path repeatedly
         with torch.no_grad():
             encoder_outputs = self.t5.get_encoder()(
@@ -185,7 +167,6 @@ class TIGER(AbstractModel):
                 attention_mask=attention_mask,
                 return_dict=True
             )
-        #==========================循环生成===============================
         while decoder_input_ids.shape[1] < max_length:
             with torch.no_grad():
                 outputs = self.t5(encoder_outputs=encoder_outputs,
@@ -208,7 +189,6 @@ class TIGER(AbstractModel):
             return decoder_input_ids[selection_mask.view(-1), :], \
                 beam_scores[selection_mask.view(-1)] / (decoder_input_ids.shape[1] - 1)
         
-        # import ipdb; ipdb.set_trace()
         return decoder_input_ids[selection_mask.view(-1), :]
  
 
@@ -259,7 +239,6 @@ class TIGER(AbstractModel):
             self.prepare_beam_search_inputs(
                 input_ids, attention_mask, batch_size, num_beams
             )
-        # import ipdb; ipdb.set_trace()
         # Store encoder_outputs to prevent running full forward path repeatedly
         with torch.no_grad():
             encoder_outputs = self.t5.get_encoder()(
@@ -268,20 +247,10 @@ class TIGER(AbstractModel):
                 return_dict=True
             )
 
-
-        # =======================download deltaW=======================
-        # =============================================================
-        # save_path = "results/tiger-rq-edit-ckpts/4/deltaW.pt"
         all_weight_updates = torch.load(self.deltaW_path, map_location="cpu")
-        # =======================存储 init W=======================
-        # =============================================================
-        all_weight_init = {}
-        for param_name, _ in all_weight_updates.items():
-            init_param = nethook.get_parameter(self.t5, param_name)
-            all_weight_init[param_name] = init_param.clone()
 
         if self.cls_model_path is not None and ".pt" in self.cls_model_path:
-            ckpt = torch.load(self.cls_model_path, map_location="cpu") # ckpt[position][layer_idx] -> nn.Module
+            ckpt = torch.load(self.cls_model_path, map_location="cpu")
             cls_models = {}
             for position in ckpt:
                 cls_models[position] = {}
@@ -291,52 +260,42 @@ class TIGER(AbstractModel):
                     cls.to(self.device)
                     cls.eval()
                     cls_models[position][layer_idx] = cls
-        #==========================循环生成===============================
 
         while decoder_input_ids.shape[1] < max_length:
             holder = {}
             position = decoder_input_ids.shape[1] - 1
             if position < len(self.pos2layer):
                 layer_idx = self.pos2layer[position]
-                layer_mod  = f"decoder.block.{layer_idx}.layer.2.DenseReluDense.wo"
-                layer_w    = layer_mod + ".weight"   # deltaW 的 key 一般是 weight 名
-                # import ipdb; ipdb.set_trace()
-                
-                # cls = Logistic(self.config['d_ff'])
-                # cls.load_state_dict(ckpt[position][layer_idx])
-                # cls.to(self.device)
-                # cls.eval()
-                # edit_output hook：logit<0 -> 加 delta_out；否则原样输出
+                layer_mod = f"decoder.block.{layer_idx}.layer.2.DenseReluDense.wo"
+                layer_w = layer_mod + ".weight"
 
                 def smart_edit_fn(cur_out, cur_layer):
-                    tr = holder["trace"][cur_layer]   # 这是 Trace 对象
+                    tr = holder["trace"][cur_layer]
                     h = tr.input
-                    h_last = h[:, -1, :]          # 只对当前生成位置的 hiddenstate 判定
+                    h_last = h[:, -1, :]
                     deltaW = all_weight_updates[layer_w].to(h_last.device, dtype=h_last.dtype)
-                    delta_last = h_last @ deltaW.T   # (B, d_ff) (d_ff, d_model)
+                    delta_last = h_last @ deltaW.T
                     out = cur_out.clone()
                     if self.cls_model_path is not None and ".pt" in self.cls_model_path:
                         cls = cls_models[position][layer_idx]
                         with torch.no_grad():
-                            logit = cls(h_last)           # (N,)
-                            use_edit = (logit < 0)        # True -> 用 edited
+                            logit = cls(h_last)
+                            use_edit = (logit < 0)
                         if not use_edit.any():
                             return cur_out
                         out[:, -1, :][use_edit] += delta_last[use_edit]
-                    else: # 不用 classifier，全部加
+                    else:
                         out[:, -1, :] += delta_last
 
                     return out
             else:
                 layer_mod = None
 
-        # ===============================END edit==========================================
-            
             with torch.no_grad():
                 with nethook.TraceDict(
                     module=self.t5,
                     layers=[layer_mod] if layer_mod is not None else [],
-                    retain_input=True,          # 关键：要拿 hiddenstate
+                    retain_input=True,
                     retain_output=True,
                     edit_output=smart_edit_fn if layer_mod is not None else None,
                 ) as tr:
@@ -355,15 +314,6 @@ class TIGER(AbstractModel):
                     num_beams
                 )
 
-            # # 恢复初始值
-            # if layer_name is not None:
-            #     with torch.no_grad(): 
-            #         init_param = all_weight_init[layer_name].to(current_param.device, dtype=current_param.dtype)
-            #         current_param.copy_(init_param)
-
-
-
-
         # (batch_size * num_beams, ) -> (batch_size * num_return_sequences, )
         selection_mask = torch.zeros(batch_size, num_beams, dtype=bool)
         selection_mask[:, :num_return_sequences] = True
@@ -371,8 +321,7 @@ class TIGER(AbstractModel):
         if return_score:
             return decoder_input_ids[selection_mask.view(-1), :], \
                 beam_scores[selection_mask.view(-1)] / (decoder_input_ids.shape[1] - 1)
-        
-        # import ipdb; ipdb.set_trace()
+
         return decoder_input_ids[selection_mask.view(-1), :]
 
     def prepare_beam_search_inputs(self, input_ids, attention_mask, batch_size, num_beams):
@@ -443,14 +392,12 @@ class TIGER(AbstractModel):
 
         vocab_size = logits.shape[-1]
         next_token_logits = logits[:, -1, :]
-        next_token_scores = torch.log_softmax(next_token_logits, dim=-1)  # Calculate log softmax over the last dimension([400, 1027])
-        # import ipdb; ipdb.set_trace()
-        next_token_scores = next_token_scores + beam_scores[:, None].expand_as(next_token_scores) #[400, 1027]  每50个 有一排0  # beam score 是[400,1]
-        next_token_scores = next_token_scores.view(batch_size, num_beams * vocab_size) # [8, 51350]  每行是一个history 的所有beam的所有token scores(1027 x 50)
+        next_token_scores = torch.log_softmax(next_token_logits, dim=-1)
+        next_token_scores = next_token_scores + beam_scores[:, None].expand_as(next_token_scores)
+        next_token_scores = next_token_scores.view(batch_size, num_beams * vocab_size)
         next_token_scores, next_tokens = torch.topk(next_token_scores, 2 * num_beams, dim=1, largest=True, sorted=True)
-        # import ipdb; ipdb.set_trace()
         next_indices = torch.div(next_tokens, vocab_size, rounding_mode="floor")
-        next_tokens = next_tokens % vocab_size  # 关键 step: 将token id 还原回来
+        next_tokens = next_tokens % vocab_size
 
         beam_scores = next_token_scores[:, :num_beams].reshape(-1)
         beam_next_tokens = next_tokens[:, :num_beams].reshape(-1)

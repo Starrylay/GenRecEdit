@@ -481,25 +481,16 @@ class SecondMoment(Stat):
         self.split_batch = split_batch
 
     def add(self, a):
-        # import ipdb; ipdb.set_trace()
         a = self._normalize_add_shape(a)
         if len(a) == 0:
             return
         # Initial batch reveals the shape of the data.
         if self.count == 0:
             self.mom2 = a.new(a.shape[1], a.shape[1]).zero_()
-        # import ipdb; ipdb.set_trace()
         batch_count = a.shape[0]
         # Update the covariance using the batch deviation
         self.count += batch_count
         self.mom2 += a.t().mm(a)
-        # if self.count == 0:
-        #     self.mom2 = torch.zeros(a.shape[1], a.shape[1], device=a.device, dtype=torch.float64)
-
-        # a64 = a.to(torch.float64)
-        # self.mom2 += a64.t().mm(a64)
-        # self.count += a.shape[0]
-        # 检查是否存在inf
         if torch.isinf(self.mom2).any():
             raise ValueError("SecondMoment encountered Inf values in mom2.")
 

@@ -28,15 +28,12 @@ class Evaluator:
             for j in range(self.maxk):
                 cur_pred = preds[i, j].tolist()
                 if cur_pred == cur_label:
-                    # import ipdb; ipdb.set_trace()
                     pos_index[i, j] = True
                     break
         return pos_index
     
     def calculate_pos_index_isexist(self, preds, labels_all_list):
         preds = preds.detach().cpu()
-        # labels = labels.detach().cpu()
-
 
         assert preds.shape[1] == self.maxk, f"preds.shape[1] = {preds.shape[1]} != {self.maxk}"
 
@@ -44,11 +41,8 @@ class Evaluator:
         for i in range(preds.shape[0]):
             for j in range(self.maxk):
                 cur_pred = preds[i, j].tolist()
-                # if cur_pred in labels_all_list:
                 if cur_pred[:3] in labels_all_list:
-                    # import ipdb; ipdb.set_trace()
                     pos_index[i, j] = True
-                    # break
         return pos_index
     
     def calculate_pos_index_fine(self, preds, labels, top_position): # =1234
@@ -91,7 +85,6 @@ class Evaluator:
             return results
         
         pos_index_isexist = self.calculate_pos_index_isexist(preds, labels_all_list)
-        # import ipdb; ipdb.set_trace()
         for k in self.config['topk']:
             results[f"iid_ratio@{k}"] = self.metric2func[f"iid_ratio"](pos_index_isexist, k)
 

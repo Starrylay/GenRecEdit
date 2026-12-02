@@ -5,12 +5,7 @@ The packaged experiment consumes two GenRecEdit request files:
 - `data/Edit/Cell_Phones_and_Accessories/edit_requests_COV.json`
 - `data/Edit/Cell_Phones_and_Accessories/edit_requests_cold_test_augmented_10.json`
 
-The original exploratory notebooks are preserved under `notebooks/`:
-
-- `notebooks/数据划分_covdata.ipynb`
-- `notebooks/数据划分_train.ipynb`
-
-For reproducible use in the open-source repository, the notebook logic has been consolidated into:
+Data preparation is implemented in:
 
 - `prepare_edit_data.py`
 - `Scripts/prepare_data.sh`
@@ -62,15 +57,6 @@ Similarity-based augmentation uses `sentence-t5-base.sent_emb`. The script compu
 
 The dataset loader may also use HuggingFace `datasets.load_dataset` for Amazon Reviews 2023 if raw dataset cache is not
 already available.
-
-## Relationship To Notebooks
-
-The notebooks are kept as research records. Prefer `prepare_edit_data.py` for repeatable generation because it:
-
-- uses repository-relative paths,
-- exposes parameters as CLI flags,
-- writes directly into `data/Edit/<category>/`,
-- avoids hard-coded local paths from the original project workspace.
 
 
 ## Prepare inputs for retraining or fine-tuning

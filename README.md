@@ -80,6 +80,8 @@ python -m pip install -U pip
 pip install -r requirements.txt
 ```
 
+> **Note**: Use `requirements.txt` (`datasets==2.21.0`) for the three-stage custom workflow (`rec_train.sh`, `prepare_data.sh`, `edit.sh`), as `AmazonReviews2023` relies on HuggingFace dataset scripts. Use `reproduction/requirements.txt` only in a separate environment for `Scripts/reproduce_table1.py`.
+
 By default, the scripts use GPU `0`. You can override the device when needed:
 
 ```bash

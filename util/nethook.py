@@ -356,9 +356,7 @@ def get_module(model, name):
     """
     Finds the named module within the given model.
     """
-    # import ipdb; ipdb.set_trace()
     for nn, m in model.named_modules():
-        # import ipdb; ipdb.set_trace()
         if nn == name:
             return m
     raise LookupError(name)

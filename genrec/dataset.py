@@ -108,7 +108,6 @@ class AbstractDataset:
                     'val': {'user': [], 'item_seq': []},
                     'test': {'user': [], 'item_seq': []}}
         for user in self.all_item_seqs:
-            # import ipdb; ipdb.set_trace() # self.all_item_seqs[user] ['1881509818', 'B0048KGFHU', 'B0081JJVUC', 'B000N8OIE8', 'B004Y27DVY', 'B00D7ONGFC', 'B000NJY1YO', 'B00162ULZ0']
             datasets['test']['user'].append(user)
             datasets['test']['item_seq'].append(self.all_item_seqs[user])
             if len(self.all_item_seqs[user]) > 1:
@@ -183,23 +182,18 @@ class AbstractDataset:
         Returns:
             datasets (dict): A dictionary containing the train and test datasets.
         """
-        if self.split_data is not None: #### 关键，如果使用timestamp划分 就不进行后边处理
+        if self.split_data is not None:
             dataset = self.split_data
             training_item = set()
-            # for split in ['train', 'valid', 'test']: # train 736827 条
-            ds = dataset['train'] # .sort('timestamp').map(lambda t: {'timestamp': int(t['timestamp'])})
+            ds = dataset['train']
             maxlen = 0
-            # import ipdb; ipdb.set_trace()
-            for user_id, seq in zip(ds['user'],ds['item_seq']): 
-                training_item.add(seq[-1]) #22976
+            for user_id, seq in zip(ds['user'], ds['item_seq']):
+                training_item.add(seq[-1])
                 if len(seq) > maxlen:
                     maxlen = len(seq)
-                # training_item.update(history.split(' ')) # 22757  #
-                # training_item.update([item_id]) # 22977
             print("maxlen:", maxlen)
             self.split_data['warm_test'] = self.split_data['test'].filter(lambda t: t['item_seq'][-1] in training_item)
-            self.split_data['cold_test'] = self.split_data['test'].filter(lambda t: t['item_seq'][-1] not in  training_item)
-            # import ipdb; ipdb.set_trace()
+            self.split_data['cold_test'] = self.split_data['test'].filter(lambda t: t['item_seq'][-1] not in training_item)
             return self.split_data
 
 

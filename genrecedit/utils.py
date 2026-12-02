@@ -58,10 +58,6 @@ def genrecedit_init_hparams(args):
     return GenRecEditHyperParams(**filtered)
 
 
-def genrecedit_handle_cache_args(args) -> bool:
-    return False
-
-
 def genrecedit_initialize_model(args):
     from .model_bundle import GenRecEditModelBundle
 
@@ -71,9 +67,6 @@ def genrecedit_initialize_model(args):
 
 
 def genrecedit_run_from_args(args):
-    if genrecedit_handle_cache_args(args):
-        return
-
     from .editor import GenRecEdit
     from .io_utils import genrecedit_load_json
 

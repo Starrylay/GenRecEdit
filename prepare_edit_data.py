@@ -204,32 +204,59 @@ def build_augmented_split(
         target2sims[target] = sim_items
         mapping_list.append({target: sim_items})
 
-    aug_users = []
-    aug_item_seqs = []
+    inverted: Dict[str, List[Tuple[str, List[str], int]]] = {}
     for user, seq in zip(train_ds["user"], train_ds["item_seq"]):
         for pos, item in enumerate(seq):
-            if pos == 0:
-                continue
-            for target, sim_items in target2sims.items():
-                if item not in sim_items:
-                    continue
-                aug_users.append(user)
-                aug_item_seqs.append(seq[:pos] + [target])
+            inverted.setdefault(item, []).append((user, seq, pos))
 
-    if max_aug_per_target is not None:
-        grouped = {}
-        for user, seq in zip(aug_users, aug_item_seqs):
-            grouped.setdefault(seq[-1], []).append((user, seq))
+    aug_users = []
+    aug_item_seqs = []
+    n_sim_insert = 2
+    for target, sim_items in target2sims.items():
+        if not sim_items:
+            continue
+        sim_items_shuffled = sim_items.copy()
+        rng.shuffle(sim_items_shuffled)
 
-        sampled = []
-        for items in grouped.values():
-            if len(items) > max_aug_per_target:
-                selected = rng.choice(len(items), size=max_aug_per_target, replace=False)
-                sampled.extend(items[int(i)] for i in selected)
-            else:
-                sampled.extend(items)
-        aug_users = [user for user, _ in sampled]
-        aug_item_seqs = [seq for _, seq in sampled]
+        candidate_set = set()
+        candidates: List[Tuple[str, List[str]]] = []
+        for sim_it in sim_items_shuffled:
+            for user, seq, pos in inverted.get(sim_it, []):
+                prefix = list(seq[:pos])
+                for _ in range(n_sim_insert):
+                    ins_pos = int(rng.integers(0, len(prefix) + 1))
+                    prefix.insert(ins_pos, sim_it)
+
+                n_del = min(2, len(prefix) // 4)
+                for _ in range(n_del):
+                    if not prefix:
+                        break
+                    del_pos = int(rng.integers(0, len(prefix)))
+                    prefix.pop(del_pos)
+
+                half = max(1, len(prefix) // 2)
+                ins_pos = int(rng.integers(0, half))
+                prefix.insert(ins_pos, target)
+
+                new_seq = prefix + [target]
+                key = tuple(new_seq)
+                if key not in candidate_set:
+                    candidate_set.add(key)
+                    candidates.append((user, new_seq))
+
+        if not candidates:
+            continue
+
+        if max_aug_per_target is not None:
+            m = min(max_aug_per_target, len(candidates))
+            rng.shuffle(candidates)
+            chosen = sorted(candidates, key=lambda x: len(x[1]), reverse=True)[:m]
+        else:
+            chosen = candidates
+
+        for user, new_seq in chosen:
+            aug_users.append(user)
+            aug_item_seqs.append(new_seq)
 
     return mapping_list, Dataset.from_dict({"user": aug_users, "item_seq": aug_item_seqs})
 
@@ -253,8 +280,10 @@ def main():
     tokenizer = get_tokenizer(args.model_name)(config, raw_dataset)
 
     if args.write_cov:
-        tokenized_cov = tokenizer.tokenize({"train": split_datasets["train"]})
-        cov_requests = build_edit_requests_json(tokenized_cov, "train")
+        # Use a non-"train" split name so TIGERTokenizer encodes one full sequence per row
+        # instead of sliding-window expanding every training prefix.
+        tokenized_cov = tokenizer.tokenize({"COV": split_datasets["train"]})
+        cov_requests = build_edit_requests_json(tokenized_cov, "COV")
         write_json(output_dir / "edit_requests_COV.json", cov_requests)
 
     if args.write_augmented:
