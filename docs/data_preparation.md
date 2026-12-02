@@ -12,7 +12,7 @@ The original exploratory notebooks are preserved under `notebooks/`:
 
 For reproducible use in the open-source repository, the notebook logic has been consolidated into:
 
-- `scripts/prepare_edit_data.py`
+- `prepare_edit_data.py`
 - `Scripts/prepare_data.sh`
 
 ## What The Files Mean
@@ -42,7 +42,7 @@ bash Scripts/prepare_data.sh
 Equivalent direct command:
 
 ```bash
-python scripts/prepare_edit_data.py \
+python prepare_edit_data.py \
   --category Cell_Phones_and_Accessories \
   --number_per_item 10 \
   --topk 10 \
@@ -52,23 +52,43 @@ python scripts/prepare_edit_data.py \
 
 ## Required Inputs
 
-The script expects the processed TIGER cache to exist at:
+The script reads and writes the processed TIGER cache under
 
 ```text
 data/cache/AmazonReviews2023/Cell_Phones_and_Accessories/processed/
 ```
 
-In particular, `sentence-t5-base.sent_emb` is required for similarity-based augmentation. If this file is missing,
-run the TIGER tokenizer once or copy the processed cache into `data/cache/`.
+Similarity-based augmentation uses `sentence-t5-base.sent_emb`. The script computes and caches those embeddings when the file is missing, including when a released SID mapping is already present.
 
 The dataset loader may also use HuggingFace `datasets.load_dataset` for Amazon Reviews 2023 if raw dataset cache is not
 already available.
 
 ## Relationship To Notebooks
 
-The notebooks are kept as research records. Prefer `scripts/prepare_edit_data.py` for repeatable generation because it:
+The notebooks are kept as research records. Prefer `prepare_edit_data.py` for repeatable generation because it:
 
 - uses repository-relative paths,
 - exposes parameters as CLI flags,
 - writes directly into `data/Edit/<category>/`,
 - avoids hard-coded local paths from the original project workspace.
+
+
+## Prepare inputs for retraining or fine-tuning
+
+Use `--save_tokenized_augmented` to save the Arrow dataset used by `rec_main.py`.
+The output directory contains a regular edit-request JSON file and a separate
+`edit_requests_cold_test_augmented_<count>_train.json` directory.
+
+```bash
+bash Scripts/prepare_data.sh Software \
+  --number_per_item 5 \
+  --save_tokenized_augmented \
+  --output_dir outputs/edit-data/Software
+```
+
+Use `--retrain=true` to append those examples to the original training split.
+Use `--fintune=true` with `--fintune_model_path_base=/path/to/checkpoint.pth` to
+fine-tune on the augmented examples. For both modes, use
+`--augmented_train_path=outputs/edit-data/Software/edit_requests_cold_test_augmented_5_train.json`
+to select the Arrow directory. The default is
+`data/Edit/<category>/edit_requests_cold_test_augmented_5_train.json`.

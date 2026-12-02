@@ -17,6 +17,7 @@ peft==0.18.0
 
 recbole==1.2.0
 numpy==1.26.4
+faiss-cpu==1.13.2
 pandas==2.3.3
 scipy==1.14.1
 scikit-learn==1.6.1

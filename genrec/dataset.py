@@ -156,19 +156,10 @@ class AbstractDataset:
         for seq in train_dict["item_seq"]: # 94762
             train_item_cnt.update(seq)
 
-        train_items_set = set()
-        for seq in train_dict["item_seq"]:
-            train_items_set.update(seq) # 25527
         add_dataset = {
             'warm_test': {'user': [], 'item_seq': []},
             'cold_test': {'user': [], 'item_seq': []}
         }
-        import ipdb; ipdb.set_trace()
-        # 2) 按 test 每条序列的 target（最后一个）划分 warm/cold
-        # import json
-        # sim_items_path = "/new_disk1/chenglei_shen/projects/GenRec-main/Edit/cold_test_sim_items.json"
-        # with open(sim_items_path, "r") as f:
-        #     sim_items_list = json.load(f)
         for i in range(len(test_dict["user"])):
             user = test_dict["user"][i]
             seq = test_dict["item_seq"][i]
@@ -178,9 +169,7 @@ class AbstractDataset:
             if train_item_cnt.get(target_item, 0) < threshold:
                 add_dataset['cold_test']['user'].append(user)
                 add_dataset['cold_test']['item_seq'].append(seq)
-            else:# 交互次数大 
-                # if target_item in set(sim_items_list): #如果target和cold item相似
-                #     continue
+            else:
                 add_dataset['warm_test']['user'].append(user)
                 add_dataset['warm_test']['item_seq'].append(seq)
         datasets.update(add_dataset)

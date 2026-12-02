@@ -1,4 +1,5 @@
 from logging import getLogger
+from pathlib import Path
 from typing import Union
 import torch
 import os
@@ -42,6 +43,13 @@ class Pipeline:
             self.config["dataset"],
             self.config["model"]
         )
+        pretrained_path = self.config.get('pretrained_model_path')
+        retrain = self.config.get('retrain', False)
+        finetune = self.config.get('fintune', False)
+        self.should_train = pretrained_path is None or retrain or finetune
+        finetune_base = self.config.get('fintune_model_path_base') or pretrained_path
+        if finetune and not finetune_base:
+            raise ValueError("Fine-tuning requires --fintune_model_path_base=<checkpoint>.")
         self.accelerator = Accelerator(log_with='tensorboard', project_dir=self.project_dir)
         self.config['accelerator'] = self.accelerator
         
@@ -72,37 +80,22 @@ class Pipeline:
             assert isinstance(model_name, str), 'Tokenizer must be provided if model_name is not a string.'
             self.tokenizer = get_tokenizer(model_name)(self.config, self.raw_dataset)  # 这里训练了RQVAE tokenizer 的init
         # import ipdb; ipdb.set_trace()
-        if self.config.get('pretrained_model_path', None) is not None:
+        if not self.should_train:
             retain = {'cold_test', 'warm_test', 'test'}
             self.split_datasets = {k: v for k, v in self.split_datasets.items() if k in retain}
 
         self.tokenized_datasets = self.tokenizer.tokenize(self.split_datasets)  ## 这里把数据集都tokenize了（变成了sids）
 
-        if self.config.get('retrain',False) == True:
-            out_path=f"/new_disk1/chenglei_shen/projects/GenRec-main/Edit/{self.config['category']}/edit_requests_cold_test_augmented_5_train.json"
-            datasets_cold_test_augmented_5_train = load_from_disk(out_path)
-            # 合并训练集
-            self.log( f'Before Augmentation, train dataset size: {len(self.tokenized_datasets["train"])}')
-            self.tokenized_datasets['train'] = concatenate_datasets([
-                self.tokenized_datasets["train"],
-                datasets_cold_test_augmented_5_train,
-            ])
-            self.log( f'After Augmentation, train dataset size: {len(self.tokenized_datasets["train"])}')
-
-        if self.config.get('fintune',False) == True:
-            out_path=f"/new_disk1/chenglei_shen/projects/GenRec-main/Edit/{self.config['category']}/edit_requests_cold_test_augmented_5_train.json"
-            datasets_cold_test_augmented_5_train = load_from_disk(out_path)
-            # 替代训练集
-            self.log( f'Before Augmentation, train dataset size: {len(self.tokenized_datasets["train"])}')
-            self.tokenized_datasets['train'] = datasets_cold_test_augmented_5_train
-            # 融入一部分原训练集
-            # num_original = int(0.01 * len(self.tokenized_datasets["train"]))
-            # self.tokenized_datasets['train'] = concatenate_datasets([
-            #     self.tokenized_datasets["train"].select(range(num_original)),
-            #     datasets_cold_test_augmented_5_train,
-            # ])
-
-            self.log( f'After Augmentation, train dataset size: {len(self.tokenized_datasets["train"])}')           
+        if retrain or finetune:
+            default_path = (
+                Path(__file__).resolve().parents[1] / "data/Edit" / self.config["category"]
+                / "edit_requests_cold_test_augmented_5_train.json"
+            )
+            augmented_path = self.config.get("augmented_train_path") or default_path
+            augmented = load_from_disk(str(augmented_path))
+            original = self.tokenized_datasets["train"]
+            self.tokenized_datasets["train"] = augmented if finetune else concatenate_datasets([original, augmented])
+            self.log(f'Train dataset size after augmentation: {len(original)} → {len(self.tokenized_datasets["train"])}')
             
 
         # import ipdb; ipdb.set_trace()
@@ -122,10 +115,9 @@ class Pipeline:
                             f"min={x.min():.6f} max={x.max():.6f} mean={x.mean():.6f} std={x.std():.6f}")
                         break
             param_stats(self.model)                 # 随便挑第一个参数
-            if self.config.get('fintune',False) == True:
-                print("fintune from base model:", self.config['fintune_model_path_base'])
-                # self.model = self.accelerator.unwrap_model(self.model)
-                self.model.load_state_dict(torch.load(self.config['fintune_model_path_base']))
+            if finetune:
+                self.log(f'Fine-tuning from {finetune_base}')
+                self.model.load_state_dict(torch.load(finetune_base, map_location="cpu"))
                 param_stats(self.model)
 
 
@@ -140,7 +132,7 @@ class Pipeline:
 
     def run(self):
         # DataLoader
-        if self.config.get('pretrained_model_path', None) is None:
+        if self.should_train:
             train_dataloader = DataLoader(
                 self.tokenized_datasets['train'],
                 batch_size=self.config['train_batch_size'],
@@ -178,18 +170,18 @@ class Pipeline:
         # 如果存在pth文件，则加载模型直接测试
         # import ipdb; ipdb.set_trace()
         start = datetime.now()
-        if self.config.get('pretrained_model_path', None) is None or self.config.get('fintune',False) == True: # 重训 or fintune
+        if self.should_train:
             self.trainer.fit(train_dataloader, val_dataloader)
             self.accelerator.wait_for_everyone()
             self.model = self.accelerator.unwrap_model(self.model)
-            self.model.load_state_dict(torch.load(self.trainer.saved_model_ckpt))
+            self.model.load_state_dict(torch.load(self.trainer.saved_model_ckpt, map_location="cpu"))
             if self.accelerator.is_main_process:
                 self.log(f'Loaded best model checkpoint from {self.trainer.saved_model_ckpt}')
             end = datetime.now()
 
             self.log("+++++++++++++++++++++++++++++++++++++++++++++++++++")
             self.log("+++++++++++++++++++++++++++++++++++++++++++++++++++")
-            self.log("The total time is ", (end-start).total_seconds()/60)
+            self.log(f'Training took {(end - start).total_seconds() / 60:.2f} minutes')
             self.log("+++++++++++++++++++++++++++++++++++++++++++++++++++")
             self.log("+++++++++++++++++++++++++++++++++++++++++++++++++++")
 
@@ -202,13 +194,14 @@ class Pipeline:
         #                 self.log(f'Loaded best model checkpoint from {self.trainer.saved_model_ckpt}')
 
         else:
-            self.model.load_state_dict(torch.load(self.config['pretrained_model_path']))
+            self.model.load_state_dict(torch.load(self.config['pretrained_model_path'], map_location="cpu"))
             if self.accelerator.is_main_process:
                 self.log(f'Loaded best model checkpoint from {self.config["pretrained_model_path"]}')
 
     
         self.model, test_dataloader,cold_test_dataloader,warm_test_dataloader = self.accelerator.prepare(
             self.model, test_dataloader, cold_test_dataloader,warm_test_dataloader)
+        self.trainer.model = self.model
         # )
         # self.model, cold_test_dataloader = self.accelerator.prepare(
         #     self.model, cold_test_dataloader

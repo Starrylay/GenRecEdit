@@ -73,7 +73,7 @@ expected Cold and Overall metrics.
 Create a clean Python environment and install the project requirements:
 
 ```bash
-cd GenRecEdit-open-source
+cd GenRecEdit
 conda create -n genrecedit python=3.10 -y
 conda activate genrecedit
 python -m pip install -U pip
@@ -106,90 +106,51 @@ bash Scripts/rec_train.sh Video_Games
 data/ckpt/TIGER_<category>/
 ```
 
-The downstream data-preparation and editing scripts expect the base checkpoint to be named:
-
-```text
-data/ckpt/TIGER_<category>/genrec_default_ori.pth
-```
-
-> **Note:** This explicit rename is required because the following stages load `genrec_default_ori.pth`.
+To edit the resulting model, pass its checkpoint path as `PRETRAINED_MODEL_PATH`.
 
 ---
 
 ### 🧊 Step 2: Prepare Cold-Start Edit Requests
 
-Generate the covariance set and cold-start augmented edit requests:
+Generate covariance requests and augmented histories in a separate output directory
+for the custom run.
 
 ```bash
-bash Scripts/prepare_data.sh
+bash Scripts/prepare_data.sh Video_Games \
+  --number_per_item 5 \
+  --output_dir outputs/edit-data/Video_Games
 ```
 
-The category list is configured in [`Scripts/prepare_data.sh`](Scripts/prepare_data.sh):
-
-```bash
-CATEGORIES=(Video_Games)
-```
-
-For each category, the script writes:
-
-```text
-data/Edit/<category>/edit_requests_COV.json
-data/Edit/<category>/edit_requests_cold_test_augmented_10.json
-```
-
-The preparation step requires:
-
-- the trained checkpoint from **Step 1**;
-- the TIGER processed cache under:
-
-```text
-data/cache/AmazonReviews2023/<category>/processed/
-```
-
-If the processed cache is missing, run the TIGER tokenizer/training path once or place the processed cache at the path above. The data loader may also download **Amazon Reviews 2023** through HuggingFace `datasets` when raw data is not already cached.
+The script uses the TIGER cache under `data/cache/AmazonReviews2023/<category>/processed/`
+and computes the sentence embeddings needed for augmentation if they are missing.
+See the [data preparation guide](docs/data_preparation.md) for the direct Python
+command and the tokenized inputs for retraining or fine-tuning.
 
 ---
 
 ### 🛠️ Step 3: Edit and Evaluate
 
-Run the editing and evaluation script:
+`Scripts/edit.sh` uses the dataset's layer order, λ, and history count from the
+[Table 1 configuration](reproduction/table1.json). It defaults to
+`Cell_Phones_and_Accessories`. Pass a category and paths to use a custom checkpoint
+and edit requests.
 
 ```bash
-bash Scripts/edit.sh
+PRETRAINED_MODEL_PATH=/path/to/your_checkpoint.pth \
+COVARIANCE_DATA_FILE=outputs/edit-data/Video_Games/edit_requests_COV.json \
+EDIT_REQUESTS_FILE=outputs/edit-data/Video_Games/edit_requests_cold_test_augmented_5.json \
+OUTPUT_DIR=outputs/custom-edit \
+bash Scripts/edit.sh Video_Games
 ```
 
-The main knobs are defined near the top of [`Scripts/edit.sh`](Scripts/edit.sh):
+Use `POS2LAYER` (comma-separated, in SID position order), `COV_LAMBDA`, or
+`NUMBER_KNOWLEDGE` to override an edit parameter. For the published checkpoint and
+requests, Git LFS can hydrate the large files with `git lfs pull`. The
+[Table 1 reproduction guide](docs/table1_reproduction.md) provides the commands
+that also download and verify those inputs.
 
-```bash
-CATEGORIES=(Video_Games)
-EDIT_POSTFIXES=(cold_test_augmented)
-COV_LAMBDAS=(1000)
-NUMBER_KNOWLEDGES=(10)
-POS2LAYER=(0 1 2 3)
-```
-
-The edit stage loads:
-
-```text
-data/ckpt/TIGER_<category>/genrec_default_ori.pth
-data/Edit/<category>/edit_requests_COV.json
-data/Edit/<category>/edit_requests_cold_test_augmented_10.json
-```
-
-It saves the learned update to:
-
-```text
-results/<category>/deltaW_edit_requests_cold_test_augmented_<cov_lambda>_<number_knowledge>.pt
-```
-
-The evaluation stage then reloads the base checkpoint, applies the saved `deltaW`, and reports the edited-model metrics.
-
-Current evaluation output is intentionally compact and includes only:
-
-```text
-iid_ratio@K
-ndcg@K
-```
+The script saves `results/<category>/deltaW_<request>_layers-<ordered-layers>_<lambda>_<count>.pt`
+and reports Recall, NDCG, and IID Ratio when evaluating the edit.
 
 ---
 
@@ -228,9 +189,8 @@ Large files such as checkpoints, processed caches, and edit-request JSON files s
 
 | Issue                                       | Suggested Fix                                                |
 | ------------------------------------------- | ------------------------------------------------------------ |
-| `FileNotFoundError: genrec_default_ori.pth` | Finish Step 1 and copy the trained checkpoint to `data/ckpt/TIGER_<category>/genrec_default_ori.pth`. |
-| Missing `sentence-t5-base.sent_emb`         | Build or copy the TIGER processed cache into `data/cache/AmazonReviews2023/<category>/processed/`. |
-| Argument mismatch between scripts           | Make sure `CATEGORIES`, `NUMBER_KNOWLEDGES`, `COV_LAMBDAS`, and `POS2LAYER` are aligned between `prepare_data.sh` and `edit.sh`. |
+| Missing base checkpoint | Use `git lfs pull` for the released files or set `PRETRAINED_MODEL_PATH` to your own checkpoint. |
+| Argument mismatch between scripts | Use the same category in both commands and set `NUMBER_KNOWLEDGE` to match `--number_per_item` for custom edit requests. |
 | CUDA out of memory                          | Reduce batch sizes in `genrec/default.yaml` or use a GPU with more memory. |
 
 ---

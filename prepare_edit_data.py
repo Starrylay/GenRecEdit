@@ -3,13 +3,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+REPO_ROOT = Path(__file__).resolve().parent
 
 
 DEFAULT_MAX_ROWS = {
@@ -28,7 +25,7 @@ def parse_args():
     parser.add_argument("--category", type=str, default="Cell_Phones_and_Accessories")
     parser.add_argument("--model_name", type=str, default="TIGER")
     parser.add_argument("--dataset_name", type=str, default="AmazonReviews2023")
-    parser.add_argument("--cache_dir", type=str, default="data/cache/")
+    parser.add_argument("--cache_dir", default=str(REPO_ROOT / "data/cache"))
     parser.add_argument("--output_dir", type=str, default=None)
     parser.add_argument("--pretrained_model_path", type=str, default=None)
     parser.add_argument("--max_rows", type=float, default=None)
@@ -57,7 +54,7 @@ def build_config(args):
 
     pretrained_model_path = args.pretrained_model_path
     if pretrained_model_path is None:
-        pretrained_model_path = f"data/ckpt/TIGER_{args.category}/genrec_default_ori.pth"
+        pretrained_model_path = str(REPO_ROOT / f"data/ckpt/TIGER_{args.category}/genrec_default_ori.pth")
 
     config = get_config(
         model_name=args.model_name,
@@ -68,8 +65,8 @@ def build_config(args):
             "max_rows": max_rows,
             "cache_dir": args.cache_dir,
             "pretrained_model_path": pretrained_model_path,
-            "log_dir": "outputs/logs/",
-            "tensorboard_log_dir": "outputs/tensorboard/",
+            "log_dir": str(REPO_ROOT / "outputs/logs"),
+            "tensorboard_log_dir": str(REPO_ROOT / "outputs/tensorboard"),
         },
     )
     config["device"], config["use_ddp"] = init_device()
@@ -108,15 +105,17 @@ def build_edit_requests_json(tokenized_datasets, split: str) -> List[Dict]:
     return edit_requests
 
 
-def load_sentence_embeddings(config: Dict, category: str) -> np.ndarray:
+def load_sentence_embeddings(config: Dict, dataset, tokenizer) -> np.ndarray:
     import numpy as np
 
-    sent_emb_path = Path(config["cache_dir"]) / config["dataset"] / category / "processed" / "sentence-t5-base.sent_emb"
-    if not sent_emb_path.exists():
-        raise FileNotFoundError(
-            f"Sentence embedding file not found: {sent_emb_path}. "
-            "Run the TIGER tokenizer once or copy the processed cache into data/cache/."
-        )
+    model_name = Path(config.get("sent_emb_model", "sentence-t5-base")).name
+    filename = f"{model_name}.sent_emb"
+    sent_emb_path = Path(config["cache_dir"]) / config["dataset"] / config["category"] / "processed" / filename
+    if not sent_emb_path.is_file():
+        encode = getattr(tokenizer, "_encode_sent_emb", None)
+        if encode is None:
+            raise FileNotFoundError(f"Sentence embeddings are missing: {sent_emb_path}")
+        return encode(dataset, str(sent_emb_path))
     return np.fromfile(sent_emb_path, dtype=np.float32).reshape(-1, config["sent_emb_dim"])
 
 
@@ -246,7 +245,7 @@ def main():
     args = parse_args()
     from genrec.utils import get_dataset, get_tokenizer
 
-    output_dir = Path(args.output_dir or f"data/Edit/{args.category}")
+    output_dir = Path(args.output_dir) if args.output_dir else REPO_ROOT / "data/Edit" / args.category
     config = build_config(args)
 
     raw_dataset = get_dataset(args.dataset_name)(config)
@@ -259,7 +258,7 @@ def main():
         write_json(output_dir / "edit_requests_COV.json", cov_requests)
 
     if args.write_augmented:
-        sent_embs = load_sentence_embeddings(config, args.category)
+        sent_embs = load_sentence_embeddings(config, raw_dataset, tokenizer)
         _, augmented = build_augmented_split(
             sent_embs=sent_embs,
             split_datasets=split_datasets,

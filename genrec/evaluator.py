@@ -84,6 +84,8 @@ class Evaluator:
         pos_index = self.calculate_pos_index_fine(preds, labels, top_position=3)
         for k in self.config['topk']:
             results[f"ndcg@{k}"] = self.ndcg_at_k(pos_index, k)
+            if "recall" in self.config.get("metrics", ()):
+                results[f"recall@{k}"] = self.recall_at_k(pos_index, k)
 
         if labels_all_list is None or len(labels_all_list)==0:
             return results

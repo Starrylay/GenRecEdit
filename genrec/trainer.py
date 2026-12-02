@@ -90,7 +90,7 @@ class Trainer:
 
         n_epochs = np.ceil(total_n_steps / (len(train_dataloader) * self.accelerator.num_processes)).astype(int)
         best_epoch = 0
-        best_val_score = -1
+        best_val_score = float('-inf')
         # import ipdb; ipdb.set_trace()
         for epoch in range(n_epochs):
             # Training
@@ -117,23 +117,21 @@ class Trainer:
             self.log(f'[Epoch {epoch + 1}] Train Loss: {total_loss / len(train_dataloader)}')
 
             # Evaluation
-            if (epoch + 1) % self.config[''] == 0:
-                all_results = self.ealuate(val_dataloader, split='val')
-                if self.acceleratorv.is_main_process:
-                    for key in all_results:
-                        self.accelerator.leval_intervalog({f"Val_Metric/{key}": all_results[key]}, step=epoch + 1)
+            if (epoch + 1) % self.config['eval_interval'] == 0 or epoch + 1 == n_epochs:
+                all_results = self.evaluate(val_dataloader, split='val')
+                if self.accelerator.is_main_process:
+                    self.accelerator.log(
+                        {f"Val_Metric/{key}": value for key, value in all_results.items()}, step=epoch + 1
+                    )
                     self.log(f'[Epoch {epoch + 1}] Val Results: {all_results}')
                 val_score = all_results[self.config['val_metric']]
-                # if val_score > best_val_score:
-                best_val_score = val_score
-                best_epoch = epoch + 1
-                if self.accelerator.is_main_process:
-                    if self.config['use_ddp']: # unwrap model for saving
+                if val_score > best_val_score:
+                    best_val_score = val_score
+                    best_epoch = epoch + 1
+                    if self.accelerator.is_main_process:
                         unwrapped_model = self.accelerator.unwrap_model(self.model)
                         torch.save(unwrapped_model.state_dict(), self.saved_model_ckpt)
-                    else:
-                        torch.save(self.model.state_dict(), self.saved_model_ckpt)
-                    self.log(f'[Epoch {epoch + 1}] Saved model checkpoint to {self.saved_model_ckpt}')
+                        self.log(f'[Epoch {epoch + 1}] Saved model checkpoint to {self.saved_model_ckpt}')
 
                 if self.config['patience'] is not None and epoch + 1 - best_epoch >= self.config['patience']:
                     self.log(f'Early stopping at epoch {epoch + 1}')
@@ -215,6 +213,9 @@ class Trainer:
 
             ndcg_key = f"ndcg@{k}"
             output_results[ndcg_key] = torch.cat(all_results[ndcg_key]).mean().item()
+            recall_key = f"recall@{k}"
+            if recall_key in all_results:
+                output_results[recall_key] = torch.cat(all_results[recall_key]).mean().item()
         return output_results
 
     def end(self):

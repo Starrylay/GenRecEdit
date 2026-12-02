@@ -9,10 +9,13 @@ export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
 
 # Select one category per run.
 # Usage:
-#   bash Scripts/rec_train_phone.sh Software
-#   CATEGORY=Video_Games bash Scripts/rec_train_phone.sh
+#   bash Scripts/rec_train.sh Software
+#   CATEGORY=Video_Games bash Scripts/rec_train.sh
 
 category="${1:-${CATEGORY:-Video_Games}}"  #Video_Games  Software  Cell_Phones_and_Accessories
+if [[ $# -gt 0 ]]; then
+  shift
+fi
 
 max_rows_for_category() {
   local category="$1"
@@ -30,7 +33,8 @@ max_rows_for_category() {
 max_rows="$(max_rows_for_category "${category}")"
 echo "===== Training TIGER category=${category} max_rows=${max_rows} ====="
 
-python main.py \
+python rec_main.py \
   --model=TIGER \
   --category="${category}" \
-  --max_rows="${max_rows}"
+  --max_rows="${max_rows}" \
+  "$@"
